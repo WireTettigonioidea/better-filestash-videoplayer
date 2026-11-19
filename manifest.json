@@ -1,0 +1,79 @@
+{
+    "author": "WireTettigonioidea",
+    "version": "v0.1",
+    "modules": [
+        {
+            "type": "xdg-open",
+            "entrypoint": "/loader.js",
+            "mime": "video/mp4",
+            "application": "skeleton"
+        },
+        {
+            "type": "xdg-open",
+            "entrypoint": "/loader.js",
+            "mime": "video/webm",
+            "application": "skeleton"
+        },
+        {
+            "type": "xdg-open",
+            "entrypoint": "/loader.js",
+            "mime": "video/quicktime",
+            "application": "skeleton"
+        },
+        {
+            "type": "xdg-open",
+            "entrypoint": "/loader.js",
+            "mime": "video/x-matroska",
+            "application": "skeleton"
+        },
+        {
+            "type": "xdg-open",
+            "entrypoint": "/loader.js",
+            "mime": "video/ogg",
+            "application": "skeleton"
+        },
+        {
+            "type": "xdg-open",
+            "entrypoint": "/loader.js",
+            "mime": "video/x-m4v",
+            "application": "skeleton"
+        },
+        {
+            "type": "xdg-open",
+            "entrypoint": "/loader.js",
+            "mime": "video/x-msvideo",
+            "application": "skeleton"
+        },
+        {
+            "type": "xdg-open",
+            "entrypoint": "/loader.js",
+            "mime": "video/avi",
+            "application": "skeleton"
+        },
+        {
+            "type": "xdg-open",
+            "entrypoint": "/loader.js",
+            "mime": "video/x-flv",
+            "application": "skeleton"
+        },
+        {
+            "type": "xdg-open",
+            "entrypoint": "/loader.js",
+            "mime": "video/3gpp",
+            "application": "skeleton"
+        },
+        {
+            "type": "xdg-open",
+            "entrypoint": "/loader.js",
+            "mime": "video/3gpp2",
+            "application": "skeleton"
+        },
+        {
+            "type": "xdg-open",
+            "entrypoint": "/loader.js",
+            "mime": "video/mp2t",
+            "application": "skeleton"
+        }
+
+    ]
+}
