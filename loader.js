@@ -4,18 +4,26 @@ export default async function(render, { getDownloadUrl, getFilename }) {
     const $page = createElement(`
         <div class="component_videoplayer">
             <div class="vp-stage">
+
                 <video class="vp-video" preload="metadata" playsinline></video>
+                <!-- Hints -->
                 <div class="vp-hint"></div>
                 <div class="vp-center-hint"></div>
+
+                <!-- Controls -->
                 <div class="vp-controls">
+
+                    <!-- Seekbar -->
                     <div class="vp-seek-wrap">
                         <div class="vp-seek-tip"></div>
                         <input class="vp-seek" type="range" min="0" max="1000" value="0">
                     </div>
 
                     <div class="vp-row">
+                        <!-- Play/Pause button -->
                         <button class="vp-btn vp-play vp-control-container" aria-label="Play/Pause">${ICONS.play}</button>
 
+                        <!-- Time -->
                         <div class="vp-time-container vp-control-container">
                             <span class="vp-time vp-current">0:00</span>
                             <span>/</span>
@@ -24,21 +32,34 @@ export default async function(render, { getDownloadUrl, getFilename }) {
 
                         <div class="vp-spacer"></div>
 
+                        <!-- Volume Mute - Slider-->
                         <div class="vp-control-container vp-volume-container">
                             <button class="vp-btn vp-mute" aria-label="Mute">${ICONS.volume}</button>
                             <input class="vp-volume" type="range" min="0" max="1" step="0.05" value="1">
                         </div>
 
-                        <select class="vp-speed" aria-label="Speed">
-                            <option value="0.5">0.5×</option>
-                            <option value="1" selected>1×</option>
-                            <option value="1.5">1.5×</option>
-                            <option value="2">2×</option>
-                        </select>
-
+                        <!-- Speed dialog toggle -->
+                        <button class="vp-speed" aria-label="Playback speed" aria-haspopup="dialog">1×</button>
+                        
+                        <!-- Fullscreen button -->
                         <button class="vp-btn vp-fs vp-control-container" aria-label="Fullscreen">${ICONS.fullscreen}</button>
                     </div>
                 </div>
+
+                <!-- Speed dialog -->
+                <div class="vp-speed-panel" role="dialog" aria-label="Playback speed">
+                    <div class="vp-speed-card">
+                        <div class="vp-speed-head">
+                            <span>Speed</span>
+                            <span class="vp-speed-value">1×</span>
+                        </div>
+                        <div class="vp-rate-wrap" style="--n: ${SPEEDS.length - 1}">
+                            <input class="vp-rate" type="range" min="0" max="${SPEEDS.length - 1}" step="1" value="1">
+                            ${SPEEDS.map((s, i) => `<button class="vp-rate-tick" data-i="${i}" style="--i: ${i}">${s}×</button>`).join("")}
+                        </div>
+                    </div>
+                </div>
+
             </div>
             <style>${css}</style>
         </div>
@@ -260,13 +281,51 @@ export default async function(render, { getDownloadUrl, getFilename }) {
         $(".vp-mute").innerHTML = v === 0 ? ICONS.muted : ICONS.volume;
     };
     $(".vp-mute").onclick = () => { $video.muted = !$video.muted; };
-    $(".vp-speed").onchange = (e) => ($video.playbackRate = Number(e.target.value));
+    
+    // speed control
+    const $speedBtn = $(".vp-speed");
+    const $panel = $(".vp-speed-panel");
+    const $rate = $(".vp-rate");
+    const $ticks = $panel.querySelectorAll(".vp-rate-tick");
+
+    const setSpeed = (i) => {
+        i = Math.max(0, Math.min(SPEEDS.length - 1, i));
+        const s = SPEEDS[i];
+        $video.playbackRate = s;
+        $video.defaultPlaybackRate = s; // some browsers reset the rate when the video reloads
+        $rate.value = i;
+        $rate.style.setProperty("--p", `${(i / (SPEEDS.length - 1)) * 100}%`);
+        $(".vp-speed-value").textContent = `${s}×`;
+        $speedBtn.textContent = `${s}×`;
+        $ticks.forEach((t, j) => t.classList.toggle("active", j === i));
+    };
+
+    const speedOpen = () => $panel.classList.contains("open");
+    const openSpeed = () => {
+        $panel.classList.add("open");
+        $stage.classList.add("vp-menu-open");
+        if (!isTouch) $rate.focus(); // arrow keys work right away on desktop
+    };
+    const closeSpeed = () => {
+        $panel.classList.remove("open");
+        $stage.classList.remove("vp-menu-open");
+        $speedBtn.focus({ preventScroll: true });
+        showControls();
+    };
+
+    $speedBtn.onclick = () => (speedOpen() ? closeSpeed() : openSpeed());
+    $rate.oninput = (e) => setSpeed(Number(e.target.value));
+    $ticks.forEach((t) => (t.onclick = () => setSpeed(Number(t.dataset.i))));
+    $panel.onclick = (e) => { if (e.target === $panel) closeSpeed(); }; // tap outside the card closes
+
+    setSpeed(SPEEDS.indexOf(1));
     $(".vp-fs").onclick = () => {
         if (document.fullscreenElement) return document.exitFullscreen();
         if ($stage.requestFullscreen) return $stage.requestFullscreen();
         if ($video.webkitEnterFullscreen) $video.webkitEnterFullscreen();
     };
 
+    // keyboard shortcuts
     const onKey = (e) => {
         if (!$page.isConnected) return document.removeEventListener("keydown", onKey);
         if (["INPUT", "SELECT"].includes(e.target.tagName)) return;
@@ -309,6 +368,16 @@ const css = `
 
     .component_videoplayer .vp-controls > * { position: relative; }
 
+    .component_videoplayer .vp-speed {
+        border: 1px solid #00000000;
+    }
+
+    .component_videoplayer .vp-btn,
+    .component_videoplayer .vp-control-container,
+    .component_videoplayer .vp-speed {
+        box-sizing: border-box;
+    }
+
     .component_videoplayer .vp-controls::before,
     .component_videoplayer .vp-seek,
     .component_videoplayer .vp-seek-wrap,
@@ -321,7 +390,7 @@ const css = `
     .component_videoplayer .vp-control-container,
     .component_videoplayer .vp-seek-tip,
     .component_videoplayer .vp-speed {
-        background-color: rgba(30, 30, 30, 0.25);
+        background-color: rgba(0, 0, 0, 0.6);
         -webkit-backdrop-filter: blur(10px) saturate(1.4);
         backdrop-filter: blur(10px) saturate(1.4);
     }
@@ -399,9 +468,11 @@ const css = `
         position: absolute; bottom: 100%; left: 0;
         transform: translateX(-50%); margin-bottom: 6px;
         padding: 4px 8px; border-radius: 99px;
-        background: rgba(50, 50, 50, 0.3); color: #fff;
+        background: rgba(0, 0, 0, 0.3); color: #fff;
         font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap;
         opacity: 0; transition: opacity .1s; pointer-events: none;
+        border: 1px solid #ffffff20;
+        box-shadow: 0 0 5px #00000045;
     }
     .component_videoplayer .vp-seek-tip.show { opacity: 1; }
 
@@ -413,13 +484,92 @@ const css = `
     .component_videoplayer .vp-volume-container { padding-right: 16px; gap: 4px; }
     .component_videoplayer .vp-volume { width: 80px; margin: 0; }
     .component_videoplayer .vp-speed {
-        height: 36px; padding: 0 14px; margin: 0; border: 0; border-radius: 99px;
-        background: rgba(0, 0, 0, 0.3); color: #fff; font-size: 14px; text-align: center; cursor: pointer;
+        height: 36px; min-width: 52px; padding: 0 14px; margin: 0; 
+        border-radius: 99px; background: rgba(0, 0, 0, 0.3); color: #fff; 
+        font-family: inherit; font-size: 14px; text-align: center; 
+        font-variant-numeric: tabular-nums;
+        cursor: pointer;
     }
-    .component_videoplayer .vp-speed:hover { background-color: #ffffff32; }
-    .component_videoplayer .vp-speed option { color: #000; }
+    
+    /* bar button (a <button> now, buttons don't inherit the font) */
+    .component_videoplayer .vp-speed { 
+        
+    }
+
+    /* keep the bar visible while the window is open, and don't hide the cursor over it */
+    .component_videoplayer .vp-stage.vp-menu-open .vp-controls { --show: 1; }
+
+    /* centered speed window */
+    .component_videoplayer .vp-speed-panel {
+        position: absolute; inset: 0; z-index: 5;
+        display: flex; align-items: center; justify-content: center;
+        background: rgba(0, 0, 0, .35);
+        opacity: 0; visibility: hidden; transition: opacity .15s, visibility .15s;
+    }
+    .component_videoplayer .vp-speed-panel.open { opacity: 1; visibility: visible; }
+
+    .component_videoplayer .vp-speed-card {
+        box-sizing: border-box; width: min(320px, calc(100% - 32px));
+        padding: 18px 20px 12px; border-radius: 20px; color: #fff;
+        background: rgba(0, 0, 0, 0.6);
+        border: 1px solid #ffffff20; box-shadow: 0 8px 30px #00000060;
+        -webkit-backdrop-filter: blur(20px) saturate(1.4);
+        backdrop-filter: blur(20px) saturate(1.4);
+        transform: scale(.95); transition: transform .15s;
+    }
+    .component_videoplayer .vp-speed-panel.open .vp-speed-card { transform: scale(1); }
+
+    .component_videoplayer .vp-speed-head {
+        display: flex; justify-content: space-between; align-items: baseline;
+        margin-bottom: 12px; font-size: 14px;
+    }
+    .component_videoplayer .vp-speed-head span:first-child { opacity: .7; }
+    .component_videoplayer .vp-speed-value { font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+    /* slider: same look as the volume bar, a bit thicker */
+    .component_videoplayer .vp-rate-wrap { position: relative; padding-bottom: 28px; }
+    .component_videoplayer .vp-rate {
+        -webkit-appearance: none; appearance: none; display: block;
+        width: 100%; height: 28px; margin: 0; padding: 0;
+        background: transparent; cursor: pointer; --p: 33.33%;
+    }
+    .component_videoplayer .vp-rate::-webkit-slider-runnable-track {
+        height: 6px; border-radius: 99px;
+        background: linear-gradient(to right, #6598f4 var(--p), rgba(255,255,255,.2) var(--p));
+    }
+    .component_videoplayer .vp-rate::-webkit-slider-thumb {
+        -webkit-appearance: none; width: 18px; height: 18px; margin-top: -6px;
+        border-radius: 50%; border: 0; background: #fff; box-shadow: 0 1px 4px #0006;
+    }
+    .component_videoplayer .vp-rate::-moz-range-track { height: 6px; border-radius: 99px; background: rgba(255,255,255,.2); }
+    .component_videoplayer .vp-rate::-moz-range-progress { height: 6px; border-radius: 99px; background: #6598f4; }
+    .component_videoplayer .vp-rate::-moz-range-thumb {
+        width: 18px; height: 18px; border-radius: 50%; border: 0; background: #fff; box-shadow: 0 1px 4px #0006;
+    }
+
+    /* labels sit exactly under each thumb position (9px = half the thumb) */
+    .component_videoplayer .vp-rate-tick {
+        position: absolute; bottom: 0;
+        left: calc(9px + (100% - 18px) * var(--i) / var(--n));
+        transform: translateX(-50%);
+        padding: 4px 6px; border: 0; border-radius: 99px; background: none;
+        color: rgba(255,255,255,.55); font: inherit; font-size: 12px;
+        font-variant-numeric: tabular-nums; cursor: pointer;
+    }
+    .component_videoplayer .vp-rate-tick:hover { color: #fff; }
+    .component_videoplayer .vp-rate-tick.active { color: #fff; font-weight: 600; }
+    //
     .component_videoplayer .vp-btn svg { width: 24px; height: 24px; fill: currentColor; display: block; }
-    .component_videoplayer .vp-btn:hover { background-color: #ffffff32; border-radius: 99px; }
+    .component_videoplayer .vp-btn:hover { 
+        border-radius: 99px;
+    }
+
+    .component_videoplayer .vp-btn:hover,
+    .component_videoplayer .vp-speed:hover { 
+        background-color: #ffffff32;
+        border: 1px solid #ffffff30;
+        box-shadow: 0 0 5px #00000045;
+    }
     .component_videoplayer .vp-time-container {
         padding: 0 14px; gap: 4px; font-size: 14px; user-select: none; white-space: nowrap;
     }
@@ -451,6 +601,13 @@ const css = `
     }
     .component_videoplayer .vp-center-hint.show { opacity: 1; transform: scale(1); }
     .component_videoplayer .vp-center-hint svg { width: 36px; height: 36px; fill: currentColor; }
+
+    .component_videoplayer .vp-stage { position: relative; width: 100%; overflow: hidden; background: #000; }
+
+    @media (pointer: coarse) {
+        .component_videoplayer .vp-rate-wrap { padding-bottom: 34px; }
+        .component_videoplayer .vp-rate-tick { padding: 8px 10px; }
+    }
     
     /* Small screen specific */
     @media (max-width: 640px) {
@@ -482,3 +639,5 @@ const ICONS = {
     fullscreen: svg("M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z"),
     fullscreenExit: svg("M5 16h3v3h2v-5H5v2zm3-8H5v2h5V5H8v3zm6 11h2v-3h3v-2h-5v5zm2-11V5h-2v5h5V8h-3z"),
 };
+
+const SPEEDS = [0.5, 1, 1.5, 2];
